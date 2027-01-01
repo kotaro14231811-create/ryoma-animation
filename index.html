@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>少年龍馬アニメーション</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}#ui{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px;padding:0 12px}button{border:0;border-radius:24px;padding:13px 20px;font-size:15px;font-weight:700;background:#fff;color:#182235;box-shadow:0 3px 14px #0005}button:active{transform:scale(.97)}#hint{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:13px;text-shadow:0 1px 5px #000}
+</style>
+</head><body>
+<div id="hint">少年龍馬 — 海辺を歩く</div><div id="ui"><button id="pause">一時停止</button><button id="record">10秒録画</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xf2a56f);scene.fog=new THREE.Fog(0xf2a56f,13,28);
+const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,100);camera.position.set(0,3.1,10.8);camera.lookAt(0,1.7,0);
+const renderer=new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe5c4,0x34465b,2));const sunLight=new THREE.DirectionalLight(0xffd2a0,2.2);sunLight.position.set(-4,7,5);scene.add(sunLight);
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const sand= new THREE.Mesh(new THREE.PlaneGeometry(200,200),mat(0xc78b61));sand.rotation.x=-Math.PI/2;sand.position.y=-.08;scene.add(sand);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x326c83,roughness:.35,metalness:.05}));sea.rotation.x=-Math.PI/2;sea.position.set(0,-.12,-16);scene.add(sea);
+const sun=new THREE.Mesh(new THREE.SphereGeometry(.8,32,24),new THREE.MeshBasicMaterial({color:0xffd17c}));sun.position.set(-3.6,4.4,-13);scene.add(sun);
+for(let i=0;i<4;i++){const island=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),mat(0x52675b));island.scale.set(2.8+i*.45,.45,1);island.position.set(-7+i*4,-.05,-12-i*.5);scene.add(island)}
+const boy=new THREE.Group();scene.add(boy);
+const skin=mat(0xf0bd91), hair=mat(0x211b19), kimono=mat(0xeee0c5), pants=mat(0x263b50), sash=mat(0x9b4936), shoe=mat(0x302a28), eye=mat(0x171313);
+function mesh(g,m,parent,pos,scale,rot){const o=new THREE.Mesh(g,m);if(pos)o.position.set(...pos);if(scale)o.scale.set(...scale);if(rot)o.rotation.set(...rot);parent.add(o);return o}
+// legs: pivot at hips, so the feet can swing naturally
+const legs=[];
+for(const x of [-.22,.22]){const pivot=new THREE.Group();pivot.position.set(x,.9,0);boy.add(pivot);mesh(new THREE.CylinderGeometry(.115,.13,.72,12),pants,pivot,[0,-.36,0]);mesh(new THREE.SphereGeometry(.14,16,12),shoe,pivot,[0,-.76,.1],[1,.55,1.45]);legs.push(pivot)}
+// torso and belt
+mesh(new THREE.CapsuleGeometry(.43,.78,6,12),kimono,boy,[0,1.55,0]);mesh(new THREE.BoxGeometry(.88,.16,.5),sash,boy,[0,1.15,0]);
+// arms pivot at shoulders
+const arms=[];
+for(const side of [-1,1]){const pivot=new THREE.Group();pivot.position.set(side*.43,1.92,0);boy.add(pivot);mesh(new THREE.CapsuleGeometry(.17,.48,5,10),kimono,pivot,[side*.04,-.34,0],[1,1,1],[0,0,side*-.12]);mesh(new THREE.SphereGeometry(.14,16,12),skin,pivot,[side*.07,-.69,.015]);arms.push(pivot)}
+// neck and head pivot
+const headPivot=new THREE.Group();headPivot.position.set(0,2.12,0);boy.add(headPivot);mesh(new THREE.CylinderGeometry(.13,.14,.22,12),skin,headPivot,[0,.12,0]);mesh(new THREE.SphereGeometry(.48,24,20),skin,headPivot,[0,.55,0],[.9,1.05,.85]);
+// hair cap, side locks and topknot
+mesh(new THREE.SphereGeometry(.49,24,16,0,Math.PI*2,0,Math.PI*.58),hair,headPivot,[0,.72,-.015],[1.02,1.04,.95]);mesh(new THREE.SphereGeometry(.16,16,12),hair,headPivot,[0,1.12,-.03],[.72,1.35,.72]);mesh(new THREE.SphereGeometry(.13,16,12),hair,headPivot,[0,1.32,-.02],[.75,.8,.75]);
+for(const x of [-.19,.19]){mesh(new THREE.SphereGeometry(.045,12,10),eye,headPivot,[x,.58,.405],[.7,1.2,.5]);}
+mesh(new THREE.SphereGeometry(.045,12,10),skin,headPivot,[0,.43,.42],[1,.55,.5]);
+// collar
+mesh(new THREE.BoxGeometry(.28,.34,.08),mat(0xd7c9ae),boy,[-.14,1.96,.24],[1,1,1],[0,0,-.35]);mesh(new THREE.BoxGeometry(.28,.34,.08),mat(0xd7c9ae),boy,[.14,1.96,.24],[1,1,1],[0,0,.35]);
+boy.position.y=0;
+let playing=true,start=performance.now(),pausedAt=0;
+function smooth(a,b,t){t=THREE.MathUtils.clamp((t-a)/(b-a),0,1);return t*t*(3-2*t)}
+function render(now){requestAnimationFrame(render);const t=playing?(now-start)/1000:pausedAt;const phase=t*4.2;
+// gentle walking cycle: opposite arm and leg swings
+arms[0].rotation.x=Math.sin(phase)*.34;arms[1].rotation.x=-Math.sin(phase)*.34;
+legs[0].rotation.x=-Math.sin(phase)*.25;legs[1].rotation.x=Math.sin(phase)*.25;
+headPivot.rotation.z=Math.sin(phase*.5)*.025;headPivot.rotation.x=Math.sin(phase)*.018;
+boy.rotation.y=smooth(2,6,t)*Math.PI*.82;boy.position.y=.025+Math.abs(Math.sin(phase))*.035;boy.rotation.z=Math.sin(t*1.1)*.012;
+sea.position.y=-.12+Math.sin(t*1.1)*.018;camera.position.x=Math.sin(t*.18)*.12;camera.lookAt(0,1.9,0);renderer.render(scene,camera)}
+requestAnimationFrame(render);
+document.getElementById('pause').onclick=()=>{if(playing){pausedAt=(performance.now()-start)/1000;playing=false;document.getElementById('pause').textContent='再生'}else{start=performance.now()-pausedAt*1000;playing=true;document.getElementById('pause').textContent='一時停止'}};
+document.getElementById('record').onclick=()=>{if(!renderer.domElement.captureStream||!window.MediaRecorder){alert('このブラウザでは録画に対応していません');return}const stream=renderer.domElement.captureStream(30);const chunks=[];let rec;try{rec=new MediaRecorder(stream,{mimeType:'video/webm'});}catch(e){rec=new MediaRecorder(stream)}rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ryoma-animation.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);document.getElementById('record').textContent='10秒録画'};rec.start();document.getElementById('record').textContent='録画中…';setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},10000)};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
