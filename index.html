@@ -1,158 +1,55 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>少年龍馬 — 夕暮れの海辺</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>少年龍馬アニメーション</title>
 <style>
-  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522;font-family:system-ui,sans-serif}
-  #stage{position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center}
-  canvas{display:block;width:min(100vw,56.25vh);height:min(100vh,177.78vw);max-width:100vw;max-height:100vh}
-  #hud{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:center;color:#fff;text-shadow:0 1px 5px #000;font-size:12px;pointer-events:none}
-  #controls{position:absolute;bottom:18px;left:0;right:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
-  button{border:1px solid #ffffff55;border-radius:22px;padding:10px 16px;background:#172235dd;color:white;font-size:14px}
-  button:active{transform:scale(.97)} #hint{position:absolute;bottom:66px;color:#fff;font-size:11px;text-shadow:0 1px 5px #000}
-  #error{position:absolute;top:50%;left:12px;right:12px;color:white;text-align:center}
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#fff;font-family:system-ui,sans-serif;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}#ui{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px;padding:0 12px}button{border:0;border-radius:24px;padding:13px 20px;font-size:15px;font-weight:700;background:#fff;color:#182235;box-shadow:0 3px 14px #0005}button:active{transform:scale(.97)}#hint{position:fixed;top:12px;left:0;right:0;text-align:center;font-size:13px;text-shadow:0 1px 5px #000}
 </style>
-</head>
-<body>
-<div id="stage">
- <div id="hud"><span>RYOMA · SCENE 01</span><span>9:16 PREVIEW</span></div>
- <div id="hint">夕暮れの海を見つめる少年龍馬</div>
- <div id="controls"><button id="play">一時停止</button><button id="record">録画開始</button></div>
- <div id="error"></div>
-</div>
+</head><body>
+<div id="hint">少年龍馬 — 海辺を歩く</div><div id="ui"><button id="pause">一時停止</button><button id="record">10秒録画</button></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-const errorBox=document.querySelector('#error');
-try {
- const W=720,H=1280;
- const renderer=new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
- renderer.setSize(W,H,false);
- renderer.outputColorSpace=THREE.SRGBColorSpace;
- renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.15;
- document.querySelector('#stage').prepend(renderer.domElement);
-
- const scene=new THREE.Scene();
- scene.background=new THREE.Color(0xf49a72);
- scene.fog=new THREE.Fog(0xf49a72,18,55);
- const camera=new THREE.PerspectiveCamera(34,W/H,.1,100);
- camera.position.set(0,3.5,12.8);
- camera.lookAt(0,2.2,0);
-
- scene.add(new THREE.HemisphereLight(0xffdfc2,0x29364d,2.0));
- const sunLight=new THREE.DirectionalLight(0xffc18d,3.0);
- sunLight.position.set(-5,8,5); scene.add(sunLight);
- const rim=new THREE.DirectionalLight(0x86b8df,1.3);rim.position.set(5,4,-5);scene.add(rim);
-
- // Sky gradient dome
- const sky=new THREE.Mesh(new THREE.SphereGeometry(45,32,20),new THREE.ShaderMaterial({
-  side:THREE.BackSide, uniforms:{top:{value:new THREE.Color(0x293c65)},mid:{value:new THREE.Color(0xd97868)},bottom:{value:new THREE.Color(0xf6bd86)}},
-  vertexShader:`varying vec3 v; void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform vec3 top,mid,bottom; varying vec3 v; void main(){float h= v.y*.5+.5; vec3 c=mix(bottom,mid,smoothstep(.12,.62,h)); c=mix(c,top,smoothstep(.58,1.,h)); gl_FragColor=vec4(c,1.);}`
- }));
- scene.add(sky);
-
- // Sun and ocean
- const sun=new THREE.Mesh(new THREE.SphereGeometry(.85,32,24),new THREE.MeshBasicMaterial({color:0xffe0a3}));
- sun.position.set(-3.8,3.2,-18);scene.add(sun);
- const ocean=new THREE.Mesh(new THREE.PlaneGeometry(100,100,1,1),new THREE.MeshStandardMaterial({color:0x355c78,roughness:.34,metalness:.12}));
- ocean.rotation.x=-Math.PI/2;ocean.position.set(0,-.04,-15);scene.add(ocean);
- const shore=new THREE.Mesh(new THREE.PlaneGeometry(100,30),new THREE.MeshStandardMaterial({color:0x8e725c,roughness:1}));
- shore.rotation.x=-Math.PI/2;shore.position.set(0,-.08,4);scene.add(shore);
- // distant island
- const island=new THREE.Mesh(new THREE.ConeGeometry(5,3,7),new THREE.MeshStandardMaterial({color:0x394b50,roughness:1}));
- island.position.set(5,1,-19);island.scale.set(1.8,1,1);scene.add(island);
-
- // Character group facing initially toward camera, then turns toward sea
- const boy=new THREE.Group();boy.position.set(0,0,1.1);scene.add(boy);
- const cloth=new THREE.MeshStandardMaterial({color:0x233d5a,roughness:.88});
- const dark=new THREE.MeshStandardMaterial({color:0x171c26,roughness:.85});
- const skin=new THREE.MeshStandardMaterial({color:0xf0bd98,roughness:.8});
- const hair=new THREE.MeshStandardMaterial({color:0x171923,roughness:.95});
- const sash=new THREE.MeshStandardMaterial({color:0x9b7650,roughness:.9});
- function ball(parent,mat,pos,scale,seg=24){const m=new THREE.Mesh(new THREE.SphereGeometry(1,seg,seg),mat);m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m;}
- // legs
- for(const x of [-.22,.22]){
-  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.78,12),dark);leg.position.set(x,.48,0);boy.add(leg);
-  ball(boy,dark,[x,.09,.08],[.19,.1,.32]);
- }
- // kimono body, broad sleeves
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.85,6,12),cloth);torso.position.y=1.42;boy.add(torso);
- for(const s of [-1,1]){
-  const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.56,5,10),cloth);
-  sleeve.position.set(s*.52,1.55,.02);sleeve.rotation.z=s*.42;boy.add(sleeve);
-  ball(boy,skin,[s*.65,1.12,.03],[.13,.14,.13]);
- }
- // collar and belt
- const collar=new THREE.Mesh(new THREE.BoxGeometry(.22,.9,.08),new THREE.MeshStandardMaterial({color:0xb9b3a2}));collar.position.set(0,1.48,.405);collar.rotation.z=-.12;boy.add(collar);
- const belt=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.14,24),sash);belt.position.y=1.08;boy.add(belt);
- // head
- const head=ball(boy,skin,[0,2.43,.02],[.43,.51,.39],32);
- // ears
- for(const s of [-1,1])ball(boy,skin,[s*.42,2.43,0],[.1,.15,.1]);
- // hair cap and tied topknot
- ball(boy,hair,[0,2.79,-.01],[.45,.25,.4],24);
- ball(boy,hair,[0,3.06,-.02],[.14,.2,.14]);
- const knot=ball(boy,hair,[0,3.22,-.04],[.11,.16,.11]);
- // face details on front (+z)
- const white=new THREE.MeshBasicMaterial({color:0xfff4df}), pupil=new THREE.MeshBasicMaterial({color:0x241d1b});
- for(const x of [-.16,.16]){
-  ball(boy,white,[x,2.48,.365],[.085,.105,.035],16);
-  ball(boy,pupil,[x,2.47,.398],[.042,.062,.02],16);
- }
- const mouth=new THREE.Mesh(new THREE.TorusGeometry(.07,.012,8,16,Math.PI),new THREE.MeshBasicMaterial({color:0x9d5149}));
- mouth.position.set(0,2.27,.38);mouth.rotation.z=Math.PI;boy.add(mouth);
-
- // soft foreground grass tufts
- const grassMat=new THREE.MeshStandardMaterial({color:0x394b3d,roughness:1});
- for(let i=0;i<34;i++){
-  const x=(Math.random()-.5)*15,z=3+Math.random()*5;
-  const blade=new THREE.Mesh(new THREE.ConeGeometry(.08,.55,5),grassMat);
-  blade.position.set(x,.2,z);blade.rotation.z=(Math.random()-.5)*.5;scene.add(blade);
- }
-
- let playing=true, start=performance.now();
- function smooth(a,b,t){t=THREE.MathUtils.clamp((t-a)/(b-a),0,1);return t*t*(3-2*t);}
- function render(now){
-  requestAnimationFrame(render);
-  const t=playing?(now-start)/1000:pausedAt;
-  ocean.position.y=-.04+Math.sin(t*1.1)*.025;
-  ocean.material.color.setHSL(.56,.36,.28+Math.sin(t*.7)*.012);
-  // character turns from camera toward horizon during first 4 seconds
-  boy.rotation.y= smooth(2,6,t)*Math.PI*.82;
-  boy.position.y=Math.sin(t*2.2)*.025;
-  boy.rotation.z=Math.sin(t*1.1)*.012;
-  camera.position.x=Math.sin(t*.18)*.12;
-  camera.lookAt(0,2.0,0);
-  renderer.render(scene,camera);
- }
- let pausedAt=0;
- requestAnimationFrame(render);
- document.querySelector('#play').onclick=()=>{
-  playing=!playing;
-  if(playing){start=performance.now()-pausedAt*1000;document.querySelector('#play').textContent='一時停止';}
-  else{pausedAt=(performance.now()-start)/1000;document.querySelector('#play').textContent='再生';}
- };
- let recorder, chunks=[];
- document.querySelector('#record').onclick=()=>{
-  const btn=document.querySelector('#record');
-  if(!recorder || recorder.state==='inactive'){
-   chunks=[];
-   const stream=renderer.domElement.captureStream(30);
-   const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
-   recorder=new MediaRecorder(stream,{mimeType:mime});
-   recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-   recorder.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ryoma-scene01.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);};
-   recorder.start();btn.textContent='録画停止';
-   setTimeout(()=>{if(recorder?.state==='recording'){recorder.stop();btn.textContent='録画開始';}},10000);
-  }else{recorder.stop();btn.textContent='録画開始';}
- };
- window.addEventListener('resize',()=>{});
-} catch(e){errorBox.textContent='読み込みエラー：'+e.message;}
-</script>
-</body>
-</html>
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xf2a56f);scene.fog=new THREE.Fog(0xf2a56f,13,28);
+const camera=new THREE.PerspectiveCamera(35,innerWidth/innerHeight,.1,100);camera.position.set(0,3.1,10.8);camera.lookAt(0,1.7,0);
+const renderer=new THREE.WebGLRenderer({antialias:true, preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;document.body.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe5c4,0x34465b,2));const sunLight=new THREE.DirectionalLight(0xffd2a0,2.2);sunLight.position.set(-4,7,5);scene.add(sunLight);
+const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
+const sand= new THREE.Mesh(new THREE.PlaneGeometry(200,200),mat(0xc78b61));sand.rotation.x=-Math.PI/2;sand.position.y=-.08;scene.add(sand);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x326c83,roughness:.35,metalness:.05}));sea.rotation.x=-Math.PI/2;sea.position.set(0,-.12,-16);scene.add(sea);
+const sun=new THREE.Mesh(new THREE.SphereGeometry(.8,32,24),new THREE.MeshBasicMaterial({color:0xffd17c}));sun.position.set(-3.6,4.4,-13);scene.add(sun);
+for(let i=0;i<4;i++){const island=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),mat(0x52675b));island.scale.set(2.8+i*.45,.45,1);island.position.set(-7+i*4,-.05,-12-i*.5);scene.add(island)}
+const boy=new THREE.Group();scene.add(boy);
+const skin=mat(0xf0bd91), hair=mat(0x211b19), kimono=mat(0xeee0c5), pants=mat(0x263b50), sash=mat(0x9b4936), shoe=mat(0x302a28), eye=mat(0x171313);
+function mesh(g,m,parent,pos,scale,rot){const o=new THREE.Mesh(g,m);if(pos)o.position.set(...pos);if(scale)o.scale.set(...scale);if(rot)o.rotation.set(...rot);parent.add(o);return o}
+// legs: pivot at hips, so the feet can swing naturally
+const legs=[];
+for(const x of [-.22,.22]){const pivot=new THREE.Group();pivot.position.set(x,.9,0);boy.add(pivot);mesh(new THREE.CylinderGeometry(.115,.13,.72,12),pants,pivot,[0,-.36,0]);mesh(new THREE.SphereGeometry(.14,16,12),shoe,pivot,[0,-.76,.1],[1,.55,1.45]);legs.push(pivot)}
+// torso and belt
+mesh(new THREE.CapsuleGeometry(.43,.78,6,12),kimono,boy,[0,1.55,0]);mesh(new THREE.BoxGeometry(.88,.16,.5),sash,boy,[0,1.15,0]);
+// arms pivot at shoulders
+const arms=[];
+for(const side of [-1,1]){const pivot=new THREE.Group();pivot.position.set(side*.43,1.92,0);boy.add(pivot);mesh(new THREE.CapsuleGeometry(.17,.48,5,10),kimono,pivot,[side*.04,-.34,0],[1,1,1],[0,0,side*-.12]);mesh(new THREE.SphereGeometry(.14,16,12),skin,pivot,[side*.07,-.69,.015]);arms.push(pivot)}
+// neck and head pivot
+const headPivot=new THREE.Group();headPivot.position.set(0,2.12,0);boy.add(headPivot);mesh(new THREE.CylinderGeometry(.13,.14,.22,12),skin,headPivot,[0,.12,0]);mesh(new THREE.SphereGeometry(.48,24,20),skin,headPivot,[0,.55,0],[.9,1.05,.85]);
+// hair cap, side locks and topknot
+mesh(new THREE.SphereGeometry(.49,24,16,0,Math.PI*2,0,Math.PI*.58),hair,headPivot,[0,.72,-.015],[1.02,1.04,.95]);mesh(new THREE.SphereGeometry(.16,16,12),hair,headPivot,[0,1.12,-.03],[.72,1.35,.72]);mesh(new THREE.SphereGeometry(.13,16,12),hair,headPivot,[0,1.32,-.02],[.75,.8,.75]);
+for(const x of [-.19,.19]){mesh(new THREE.SphereGeometry(.045,12,10),eye,headPivot,[x,.58,.405],[.7,1.2,.5]);}
+mesh(new THREE.SphereGeometry(.045,12,10),skin,headPivot,[0,.43,.42],[1,.55,.5]);
+// collar
+mesh(new THREE.BoxGeometry(.28,.34,.08),mat(0xd7c9ae),boy,[-.14,1.96,.24],[1,1,1],[0,0,-.35]);mesh(new THREE.BoxGeometry(.28,.34,.08),mat(0xd7c9ae),boy,[.14,1.96,.24],[1,1,1],[0,0,.35]);
+boy.position.y=0;
+let playing=true,start=performance.now(),pausedAt=0;
+function smooth(a,b,t){t=THREE.MathUtils.clamp((t-a)/(b-a),0,1);return t*t*(3-2*t)}
+function render(now){requestAnimationFrame(render);const t=playing?(now-start)/1000:pausedAt;const phase=t*4.2;
+// gentle walking cycle: opposite arm and leg swings
+arms[0].rotation.x=Math.sin(phase)*.34;arms[1].rotation.x=-Math.sin(phase)*.34;
+legs[0].rotation.x=-Math.sin(phase)*.25;legs[1].rotation.x=Math.sin(phase)*.25;
+headPivot.rotation.z=Math.sin(phase*.5)*.025;headPivot.rotation.x=Math.sin(phase)*.018;
+boy.rotation.y=smooth(2,6,t)*Math.PI*.82;boy.position.y=.025+Math.abs(Math.sin(phase))*.035;boy.rotation.z=Math.sin(t*1.1)*.012;
+sea.position.y=-.12+Math.sin(t*1.1)*.018;camera.position.x=Math.sin(t*.18)*.12;camera.lookAt(0,1.9,0);renderer.render(scene,camera)}
+requestAnimationFrame(render);
+document.getElementById('pause').onclick=()=>{if(playing){pausedAt=(performance.now()-start)/1000;playing=false;document.getElementById('pause').textContent='再生'}else{start=performance.now()-pausedAt*1000;playing=true;document.getElementById('pause').textContent='一時停止'}};
+document.getElementById('record').onclick=()=>{if(!renderer.domElement.captureStream||!window.MediaRecorder){alert('このブラウザでは録画に対応していません');return}const stream=renderer.domElement.captureStream(30);const chunks=[];let rec;try{rec=new MediaRecorder(stream,{mimeType:'video/webm'});}catch(e){rec=new MediaRecorder(stream)}rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ryoma-animation.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);document.getElementById('record').textContent='10秒録画'};rec.start();document.getElementById('record').textContent='録画中…';setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},10000)};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
