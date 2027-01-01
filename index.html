@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>少年龍馬 — 3Dキャラクター</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101522;font-family:system-ui,sans-serif}canvas{display:block;width:100%;height:100%}#ui{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:10px;z-index:5}button{border:1px solid #ffffff55;border-radius:22px;background:#142342dd;color:white;padding:11px 18px;font-size:14px;font-weight:700;backdrop-filter:blur(8px)}#hint{position:fixed;top:12px;left:0;right:0;text-align:center;color:#fff;font-size:12px;text-shadow:0 2px 5px #0009;pointer-events:none}
+</style></head><body><div id="hint">少年龍馬・デフォルメ3Dモデル</div><div id="ui"><button id="pause">一時停止</button><button id="record">10秒録画</button></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9b91c7);scene.fog=new THREE.Fog(0x9b91c7,13,34);
+const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);camera.position.set(0,3.4,10.8);camera.lookAt(0,1.9,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe6d1,0x394b70,2.0));const sun=new THREE.DirectionalLight(0xffd5a0,3.2);sun.position.set(-4,7,5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new THREE.DirectionalLight(0x9bbcff,1.1);fill.position.set(4,4,-4);scene.add(fill);
+const mat=(color,rough=.72,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+const waterMat=mat(0x426c91,.3,.15), sandMat=mat(0x8b795e), grassMat=mat(0x526c4b), woodMat=mat(0x654936), navy=mat(0x172e58), navy2=mat(0x243f70), skin=mat(0xffc18e), hair=mat(0x17151c,.42), hairHi=mat(0x292531,.45), white=mat(0xf4eee2), brown=mat(0x715039), dark=mat(0x211c20), gold=mat(0xc49a4e,.32,.55);
+function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+// sunset sky, sea and shore
+const sea=mesh(new THREE.PlaneGeometry(50,28),waterMat,scene,0,-.35,-8);sea.rotation.x=-Math.PI/2;const shore=mesh(new THREE.PlaneGeometry(50,30),sandMat,scene,0,-.48,-1);shore.rotation.x=-Math.PI/2;
+const sunBall=mesh(new THREE.SphereGeometry(.62,32,20),mat(0xffd58b,.3),scene,-4.2,3.7,-9);const glow=mesh(new THREE.SphereGeometry(.85,24,16),new THREE.MeshBasicMaterial({color:0xffbd75,transparent:true,opacity:.15}),scene,-4.2,3.7,-9);
+for(let i=0;i<7;i++){const island=mesh(new THREE.SphereGeometry(1,16,10),mat(0x48556a),scene,5+i*1.2,.2,-10-i*.3);island.scale.set(2.2,.55,.65)}
+// simple wooden seaside railing
+for(let x=-6;x<=6;x+=2){mesh(new THREE.BoxGeometry(.12,.8,.12),woodMat,scene,x,.0,1.0);}
+const rail=mesh(new THREE.BoxGeometry(13,.13,.16),woodMat,scene,0,.55,1);rail.position.y=.55;
+// character root
+const boy=new THREE.Group();scene.add(boy);boy.position.set(0,.02,0);
+const torso=new THREE.Group();boy.add(torso);
+// legs pivots at hips
+function makeLeg(x){const pivot=new THREE.Group();pivot.position.set(x,.95,0);torso.add(pivot);const leg=mesh(new THREE.CapsuleGeometry(.19,.52,5,10),navy,pivot,0,-.35,0);leg.scale.set(1,.95,1);const foot=mesh(new THREE.SphereGeometry(.22,18,12),dark,pivot,0,-.72,.12);foot.scale.set(1,.55,1.35);return pivot}
+const legL=makeLeg(-.23),legR=makeLeg(.23);
+// hakama volume and pleats
+const hakama=mesh(new THREE.CylinderGeometry(.49,.64,.72,12),brown,torso,0,.66,0);hakama.scale.z=.78;
+for(let i=0;i<8;i++){const a=i*Math.PI/4;const p=mesh(new THREE.BoxGeometry(.035,.62,.025),mat(0x9b7957),torso,Math.sin(a)*.48,.66,Math.cos(a)*.36);p.rotation.y=a}
+// body and kimono
+const body=mesh(new THREE.CapsuleGeometry(.43,.62,6,12),navy,torso,0,1.45,0);body.scale.set(1.12,1, .78);
+const lapel=mesh(new THREE.BoxGeometry(.18,.92,.08),white,torso,-.12,1.55,.34);lapel.rotation.z=-.28;
+const lapel2=mesh(new THREE.BoxGeometry(.18,.92,.08),navy2,torso,.08,1.55,.37);lapel2.rotation.z=.28;
+const obi=mesh(new THREE.CylinderGeometry(.47,.47,.19,16),mat(0x9a7956),torso,0,1.08,0);obi.scale.z=.82;
+const knot=mesh(new THREE.BoxGeometry(.3,.22,.14),mat(0xb0926c),torso,.22,1.08,.4);knot.rotation.z=-.2;
+const tail=mesh(new THREE.BoxGeometry(.13,.48,.07),mat(0xa88b64),torso,.37,.78,.38);tail.rotation.z=-.35;
+// sleeves on shoulder pivots
+function makeArm(side){const pivot=new THREE.Group();pivot.position.set(side*.48,1.83,0);torso.add(pivot);const sleeve=mesh(new THREE.CapsuleGeometry(.22,.47,5,10),navy2,pivot,side*.04,-.28,0);sleeve.rotation.z=side*.12;sleeve.scale.set(1.12,1,.95);const hand=mesh(new THREE.SphereGeometry(.17,18,14),skin,pivot,side*.08,-.66,.05);return pivot}
+const armL=makeArm(-1),armR=makeArm(1);
+// head and neck pivot
+const headPivot=new THREE.Group();headPivot.position.set(0,2.12,0);torso.add(headPivot);
+mesh(new THREE.SphereGeometry(.73,32,24),skin,headPivot,0,.55,0).scale.set(1.02,1.08,.88);
+// ears
+for(const s of [-1,1]){mesh(new THREE.SphereGeometry(.19,18,14),skin,headPivot,s*.68,.48,0).scale.set(.65,1,.55)}
+// eyes, whites, irises and highlights
+for(const s of [-1,1]){mesh(new THREE.SphereGeometry(.19,24,18),white,headPivot,s*.28,.59,.69).scale.set(.82,1.12,.38);mesh(new THREE.SphereGeometry(.125,24,18),mat(0x57351f,.25),headPivot,s*.28,.58,.79).scale.set(.88,1.08,.4);mesh(new THREE.SphereGeometry(.055,16,12),mat(0x17131a,.2),headPivot,s*.28,.57,.83);mesh(new THREE.SphereGeometry(.045,12,8),white,headPivot,s*.24,.65,.86);const brow=mesh(new THREE.CapsuleGeometry(.045,.2,4,8),hair,headPivot,s*.28,.88,.68);brow.rotation.z=s*.12}
+// nose and smiling mouth
+mesh(new THREE.SphereGeometry(.055,16,12),mat(0xeaa078),headPivot,0,.39,.79);
+const mouth=mesh(new THREE.SphereGeometry(.13,20,12),mat(0x7d2930),headPivot,0,.19,.72);mouth.scale.set(1.1,.62,.35);
+// hair cap, fringe and layered spikes
+mesh(new THREE.SphereGeometry(.75,28,20),hair,headPivot,0,1.02,-.05).scale.set(1.05,.75,.92);
+for(let i=0;i<9;i++){const x=-.62+i*.155;const bang=mesh(new THREE.ConeGeometry(.16,.48,8),i%2?hair:hairHi,headPivot,x,.92,.53);bang.rotation.z=(x)*.45;bang.rotation.x=-.15}
+for(let i=0;i<8;i++){const a=i*Math.PI/4;const spike=mesh(new THREE.ConeGeometry(.15,.55,8),i%2?hair:hairHi,headPivot,Math.cos(a)*.48,1.23,Math.sin(a)*.3-.08);spike.rotation.z=-Math.cos(a)*.75;spike.rotation.x=Math.sin(a)*.5}
+const bun=mesh(new THREE.SphereGeometry(.22,18,14),hair,headPivot,0,1.58,-.18);bun.scale.set(.8,1.25,.8);const tie=mesh(new THREE.TorusGeometry(.17,.035,8,20),gold,headPivot,0,1.49,-.18);tie.rotation.x=Math.PI/2;
+// family crest circles on chest
+for(const s of [-1,1]){const crest=mesh(new THREE.CircleGeometry(.12,24),white,torso,s*.27,1.53,.37);crest.rotation.y=0;const dot=mesh(new THREE.CircleGeometry(.045,16),navy2,torso,s*.27,1.53,.375)}
+// sword at left hip, sheath and handle
+const sword=new THREE.Group();torso.add(sword);sword.position.set(-.48,1.0,.18);sword.rotation.z=-.58;
+const sheath=mesh(new THREE.CylinderGeometry(.07,.09,1.28,12),dark,sword,0,-.35,0);const cap=mesh(new THREE.CylinderGeometry(.09,.09,.12,12),gold,sword,0,-.98,0);const grip=mesh(new THREE.CylinderGeometry(.075,.075,.48,10),dark,sword,0,.48,0);grip.rotation.z=.12;for(let i=0;i<4;i++){const wrap=mesh(new THREE.TorusGeometry(.078,.018,6,12),gold,sword,0,.3+i*.1,.0);wrap.rotation.x=Math.PI/2}const guard=mesh(new THREE.CylinderGeometry(.18,.18,.055,16),gold,sword,0,.22,0);guard.rotation.x=Math.PI/2;
+// subtle ground shadow
+const shadow=mesh(new THREE.CircleGeometry(.85,32),new THREE.MeshBasicMaterial({color:0x182334,transparent:true,opacity:.28}),scene,0,-.44,0);shadow.rotation.x=-Math.PI/2;shadow.scale.set(1.2,.65,1);
+let playing=true,start=performance.now(),pausedAt=0;function smooth(a,b,t){t=THREE.MathUtils.clamp((t-a)/(b-a),0,1);return t*t*(3-2*t)}
+function render(now){requestAnimationFrame(render);const t=playing?(now-start)/1000:pausedAt;const step=t*5.2;legL.rotation.x=Math.sin(step)*.3;legR.rotation.x=-Math.sin(step)*.3;armL.rotation.x=-Math.sin(step)*.34;armR.rotation.x=Math.sin(step)*.34;torso.position.y=Math.abs(Math.sin(step*2))*.035;torso.rotation.z=Math.sin(step)*.018;headPivot.rotation.z=Math.sin(step*.5)*.025;headPivot.rotation.x=Math.sin(step)*.018;boy.rotation.y=smooth(2,6,t)*Math.PI*.82;boy.position.y=.02+Math.sin(t*2.2)*.018;sea.position.y=-.35+Math.sin(t*1.1)*.025;camera.position.x=Math.sin(t*.18)*.12;camera.lookAt(0,2.05,0);renderer.render(scene,camera)}requestAnimationFrame(render);
+document.getElementById('pause').onclick=()=>{if(playing){pausedAt=(performance.now()-start)/1000;playing=false;document.getElementById('pause').textContent='再生'}else{start=performance.now()-pausedAt*1000;playing=true;document.getElementById('pause').textContent='一時停止'}};
+document.getElementById('record').onclick=()=>{if(!renderer.domElement.captureStream){alert('このブラウザでは録画に対応していません');return}const stream=renderer.domElement.captureStream(30);const chunks=[];let rec;try{rec=new MediaRecorder(stream,{mimeType:'video/webm'});}catch(e){alert('録画を開始できません');return}rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{const blob=new Blob(chunks,{type:'video/webm'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ryoma-animation.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};rec.start();const b=document.getElementById('record');b.textContent='録画中…';setTimeout(()=>{rec.stop();b.textContent='10秒録画'},10000)};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
